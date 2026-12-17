@@ -1,0 +1,20 @@
+services:
+  hannytalk:
+    build: .
+    container_name: hannytalk
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Ensure the app writes runtime state to the mounted volume.
+      DATA_DIR: /app/data
+      # Docker Desktop on Windows provides host.docker.internal for reaching the host.
+      # Override in .env if needed.
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    # On Linux Docker Engine, host.docker.internal may require this mapping.
+    # It's harmless on Docker Desktop.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>hannyTalk — Twitch TTS Bridge</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --bg2: #141821;
+      --panel: #171b24;
+      --panel2: #1d2330;
+      --border: #2a3140;
+      --text: #e8eaf0;
+      --muted: #9aa3b2;
+      --accent: #7c9cff;
+      --accent2: #5b7ee6;
+      --good: #4ade80;
+      --bad: #f87171;
+      --warn: #fbbf24;
+      --radius: 12px;
+      --shadow: 0 8px 28px rgba(0,0,0,.28);
+      font-synthesis-weight: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, #0d1016 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 28px 24px 10px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    h1 span { color: var(--accent); }
+    .tagline { color: var(--muted); font-size: 14px; }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px 24px 40px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      min-width: 0;
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 14px;
+      font-weight: 650;
+      color: #d7dbea;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .span-4 { grid-column: span 4; }
+    .span-5 { grid-column: span 5; }
+    .span-6 { grid-column: span 6; }
+    .span-7 { grid-column: span 7; }
+    .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    @media (max-width: 1000px) {
+      .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; }
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 8px 14px;
+      font-size: 14px;
+      align-items: start;
+    }
+    .k { color: var(--muted); }
+    .v { color: var(--text); word-break: break-word; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill.good { color: #86efac; background: rgba(74,222,128,.1); border-color: rgba(74,222,128,.25); }
+    .pill.bad { color: #fca5a5; background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.25); }
+    .pill.warn { color: #fcd34d; background: rgba(251,191,36,.1); border-color: rgba(251,191,36,.25); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row.spread { justify-content: space-between; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    label { font-size: 13px; color: #cfd5e2; display: block; margin-bottom: 5px; }
+    input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      background: #10141c;
+      color: var(--text);
+      border: 1px solid #333b4d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+    input[type="number"] { width: 140px; }
+    .field { margin-bottom: 14px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+
+    button {
+      appearance: none;
+      border: 1px solid #3a4458;
+      background: #232a38;
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, transform .02s;
+      white-space: nowrap;
+    }
+    button:hover { background: #2b3446; border-color: #4a5872; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+    button.primary:hover { background: #6a8ef5; }
+    button.danger { background: transparent; border-color: #5a2f35; color: #fca5a5; }
+    button.danger:hover { background: rgba(248,113,113,.08); }
+    button.small { padding: 5px 10px; font-size: 12px; }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 14px;
+      color: var(--text);
+      margin: 4px 0;
+    }
+    .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+    .switch {
+      width: 42px; height: 24px; background: #3a4152; border-radius: 999px;
+      position: relative; transition: background .2s; flex: 0 0 auto;
+      border: 1px solid #4a5468;
+    }
+    .switch::after {
+      content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%;
+      background: #e5e7eb; top: 2px; left: 2px; transition: transform .2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+    .toggle input:checked + .switch { background: #4f7df0; border-color: #6a93f5; }
+    .toggle input:checked + .switch::after { transform: translateX(18px); background: #fff; }
+    .toggle input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .users {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      min-height: 38px; padding: 4px 0;
+    }
+    .user-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #202736; border: 1px solid #364055; color: #dce3f1;
+      padding: 6px 8px 6px 10px; border-radius: 999px; font-size: 13px;
+    }
+    .user-chip button {
+      border: none; background: transparent; color: #9aa6bd; padding: 0 4px;
+      font-size: 16px; line-height: 1; border-radius: 4px; cursor: pointer;
+    }
+    .user-chip button:hover { color: #fca5a5; background: rgba(248,113,113,.12); }
+    .empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #252b38; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    td { color: #d9deea; word-break: break-word; }
+    tr:last-child td { border-bottom: none; }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .kind-forwarded { color: #86efac; font-weight: 600; }
+    .kind-filtered { color: #fcd34d; font-weight: 600; }
+    .kind-error { color: #fca5a5; font-weight: 600; }
+    .kind-status { color: #93c5fd; font-weight: 600; }
+
+    .banner {
+      padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 10px;
+      border: 1px solid transparent; display: none;
+    }
+    .banner.show { display: block; }
+    .banner.error { background: rgba(248,113,113,.08); border-color: rgba(248,113,113,.25); color: #fecaca; }
+    .banner.info { background: rgba(124,156,255,.08); border-color: rgba(124,156,255,.25); color: #cdd9ff; }
+
+    .footer-note {
+      max-width: 1280px; margin: 0 auto; padding: 0 24px 30px;
+      color: #7f8898; font-size: 12px; line-height: 1.6;
+    }
+    code { background: #1a1f2a; padding: 1px 5px; border-radius: 4px; font-size: 0.95em; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>hanny<span>Talk</span></h1>
+      <div class="tagline">Twitch chat &rarr; Speaker.bot TTS bridge (local)</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Twitch status -->
+    <section class="panel span-4">
+      <h2>
+        Twitch
+        <span id="twitch-pill" class="pill warn"><span class="dot"></span><span id="twitch-pill-text">Checking…</span></span>
+      </h2>
+      <div class="status-grid">
+        <div class="k">Channel</div><div class="v mono" id="twitch-channel">—</div>
+        <div class="k">Bot user</div><div class="v mono" id="twitch-bot">—</div>
+        <div class="k">Seen</div><div class="v" id="twitch-seen">0</div>
+        <div class="k">Forwarded</div><div class="v" id="twitch-forwarded">0</div>
+        <div class="k">Filtered</div><div class="v" id="twitch-filtered">0</div>
+        <div class="k">Last error</div><div class="v" id="twitch-error" style="color:#fca5a5">—</div>
+      </div>
+      <div class="row" style="margin-top:16px;">
+        <button id="btn-twitch-connect" class="primary">Connect Twitch</button>
+        <button id="btn-twitch-refresh">Refresh</button>
+      </div>
+      <div id="twitch-auth-msg" class="banner info"></div>
+      <details style="margin-top:12px;">
+        <summary class="muted" style="cursor:pointer;font-size:13px;">Twitch settings (configure in UI)</summary>
+        <div class="stack" style="margin-top:10px;">
+          <div><label for="cfg-tw-client-id">Client ID</label><input type="text" id="cfg-tw-client-id" class="mono" placeholder="Twitch client id" /></div>
+          <div><label for="cfg-tw-client-secret">Client Secret</label><input type="text" id="cfg-tw-client-secret" class="mono" placeholder="(leave blank to keep saved)" /></div>
+          <div><label for="cfg-tw-channel">Channel</label><input type="text" id="cfg-tw-channel" class="mono" placeholder="channel_name" /></div>
+          <div><label for="cfg-tw-redirect">Redirect URI</label><input type="text" id="cfg-tw-redirect" class="mono" placeholder="http://localhost:8000/api/twitch/auth/callback" /></div>
+          <div class="row"><button id="btn-save-twitch">Save Twitch settings</button><span id="tw-saved" class="muted" style="font-size:12px;"></span></div>
+          <div class="hint">Saved to <code>data/config.json</code> (local). Secret is not shown after save. Changing these restarts the Twitch listener.</div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Speaker.bot / TTS status -->
+    <section class="panel span-4">
+      <h2>
+        TTS Output
+        <span id="sb-pill" class="pill warn"><span class="dot"></span><span id="sb-pill-text">Checking…</span></span>
+      </h2>
+      <div class="status-grid">
+        <div class="k">Backend</div><div class="v" id="tts-backend">—</div>
+        <div class="k">Speaker.bot URL</div><div class="v mono" id="sb-url">—</div>
+        <div class="k">Voice</div><div class="v mono" id="sb-voice">—</div>
+        <div class="k">Messages spoken</div><div class="v" id="sb-sent">0</div>
+        <div class="k">Last error</div><div class="v" id="sb-error" style="color:#fca5a5">—</div>
+      </div>
+      <div class="row" style="margin-top:16px;">
+        <button id="btn-sb-reconnect">Check / Reconnect</button>
+        <button id="btn-tts-test-local" class="small">Test local TTS</button>
+      </div>
+      <div id="sb-check-msg" class="hint" style="margin-top:10px;"></div>
+      <div class="hint" style="margin-top:8px;">
+        Use <strong>Speaker.bot</strong> (Windows) or <strong>Local Linux TTS</strong> (WSLg audio) from the settings panel.
+      </div>
+    </section>
+
+    <!-- Test / controls -->
+    <section class="panel span-4">
+      <h2>Test &amp; Behavior</h2>
+      <div class="field" style="margin-bottom:10px;">
+        <label class="toggle">
+          <input type="checkbox" id="cfg-enabled" />
+          <span class="switch"></span>
+          <span>Bridge enabled (forward messages)</span>
+        </label>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label class="toggle">
+          <input type="checkbox" id="cfg-ignore-commands" />
+          <span class="switch"></span>
+          <span>Ignore messages starting with <code>!</code></span>
+        </label>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label class="toggle">
+          <input type="checkbox" id="cfg-allow-mods" />
+          <span class="switch"></span>
+          <span>Allow moderators / broadcaster</span>
+        </label>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label class="toggle">
+          <input type="checkbox" id="cfg-allow-vips" />
+          <span class="switch"></span>
+          <span>Allow VIPs</span>
+        </label>
+      </div>
+      <div class="row" style="gap:16px; align-items:flex-end;">
+        <div>
+          <label for="cfg-maxlen">Max message length</label>
+          <input type="number" id="cfg-maxlen" min="20" max="2000" step="10" />
+        </div>
+        <div>
+          <label for="cfg-cooldown">Per-user cooldown (s)</label>
+          <input type="number" id="cfg-cooldown" min="0" max="3600" step="1" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button id="btn-save-behavior" class="primary">Save behavior</button>
+        <span id="behavior-saved" class="muted" style="font-size:12px;"></span>
+      </div>
+      <hr style="border:none;border-top:1px solid #2a3140;margin:18px 0;" />
+      <div class="field">
+        <label for="test-text">Test TTS (uses selected backend)</label>
+        <div class="row">
+          <input type="text" id="test-text" placeholder="Hello from hannyTalk" style="flex:1; min-width:160px;" />
+          <button id="btn-test-speak" class="primary">Speak</button>
+        </div>
+        <div id="test-result" class="hint"></div>
+        <div class="hint">For local mode on WSL2, run with <code>docker-compose.wslg.yml</code> so PulseAudio is mounted.</div>
+      </div>
+    </section>
+
+    <!-- Allowlist -->
+    <section class="panel span-6">
+      <h2>Allowed usernames</h2>
+      <p class="hint" style="margin-top:-4px;margin-bottom:12px;">
+        Only messages from these Twitch usernames are forwarded to TTS (unless mod/VIP toggles are enabled above). Names are case-insensitive.
+      </p>
+      <div class="row" style="margin-bottom:12px;">
+        <input type="text" id="add-user-input" placeholder="twitch_username" style="max-width:320px;" />
+        <button id="btn-add-user" class="primary">Add user</button>
+      </div>
+      <div id="users-list" class="users">
+        <div class="empty">No users yet.</div>
+      </div>
+      <div id="allowlist-msg" class="hint"></div>
+    </section>
+
+    <!-- TTS config -->
+    <section class="panel span-6">
+      <h2>TTS settings (Speaker.bot or local Linux/WSLg)</h2>
+      <p class="hint" style="margin-top:-4px;margin-bottom:14px;">
+        Choose where TTS plays. <strong>Speaker.bot</strong> uses the WebSocket server (Windows). <strong>Local Linux</strong> uses <code>espeak-ng</code> inside the container (audio via WSLg PulseAudio).
+      </p>
+      <div class="field">
+        <label for="cfg-tts-backend">TTS backend</label>
+        <select id="cfg-tts-backend" style="width:100%;background:#10141c;color:var(--text);border:1px solid #333b4d;border-radius:8px;padding:10px 12px;font-size:14px;">
+          <option value="speakerbot">Speaker.bot (WebSocket)</option>
+          <option value="local">Local Linux / WSLg (espeak-ng)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cfg-sb-url">Speaker.bot WebSocket URL</label>
+        <input type="text" id="cfg-sb-url" class="mono" placeholder="ws://host.docker.internal:7680/" />
+        <div class="hint">Example: <code>ws://host.docker.internal:7680/</code> (Docker/Windows) or <code>ws://127.0.0.1:7680/</code>.</div>
+      </div>
+      <div class="field">
+        <label for="cfg-sb-voice">Speaker.bot voice alias (optional)</label>
+        <input type="text" id="cfg-sb-voice" placeholder="(default voice)" />
+      </div>
+      <hr style="border:none;border-top:1px solid #2a3140;margin:14px 0;" />
+      <div class="row" style="gap:12px; align-items:flex-end;">
+        <div style="flex:1; min-width:160px;">
+          <label for="cfg-local-voice">Local voice (espeak-ng)</label>
+          <input type="text" id="cfg-local-voice" class="mono" placeholder="en-us" />
+        </div>
+        <div>
+          <label for="cfg-local-rate">Rate (wpm)</label>
+          <input type="number" id="cfg-local-rate" min="80" max="450" step="5" />
+        </div>
+        <div>
+          <label for="cfg-local-pitch">Pitch (0-99)</label>
+          <input type="number" id="cfg-local-pitch" min="0" max="99" step="1" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button id="btn-save-sb" class="primary">Save TTS settings</button>
+        <button id="btn-sb-check">Check Speaker.bot</button>
+        <span id="sb-saved" class="muted" style="font-size:12px;"></span>
+      </div>
+      <div id="sb-check-result" class="hint" style="margin-top:10px;"></div>
+    </section>
+
+    <!-- Recent events -->
+    <section class="panel span-12">
+      <h2>
+        Recent chat events
+        <button id="btn-refresh-events" class="small">Refresh</button>
+      </h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:170px;">Time</th>
+              <th style="width:110px;">Kind</th>
+              <th style="width:160px;">User</th>
+              <th style="width:160px;">Reason</th>
+              <th>Text</th>
+            </tr>
+          </thead>
+          <tbody id="events-body">
+            <tr><td colspan="5" class="muted">No events yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer-note">
+    <strong>Setup notes:</strong> Run Speaker.bot on Windows and enable its WebSocket server. Start this app with <code>docker compose up --build</code>,
+    then open <code>http://localhost:8000</code>. The Twitch channel/token are configured via <code>.env</code> and the Connect Twitch button.
+    Runtime settings and tokens are persisted in <code>./data/</code>.
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function fmtTime(ts) {
+      if (!ts) return '—';
+      const d = new Date(ts * 1000);
+      return d.toLocaleString();
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setPill(elPill, elText, ok, warn, okText, warnText, badText) {
+      elPill.className = 'pill ' + (ok ? 'good' : (warn ? 'warn' : 'bad'));
+      elText.textContent = ok ? okText : (warn ? warnText : badText);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+      if (!res.ok) {
+        const msg = (data && (data.detail || data.error || data.message)) || ('HTTP ' + res.status);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function renderUsers(users, userVoices) {
+      const wrap = $('users-list');
+      wrap.innerHTML = '';
+      if (!users || users.length === 0) {
+        wrap.innerHTML = '<div class="empty">No users yet. Add the Twitch usernames that should trigger TTS.</div>';
+        return;
+      }
+      for (const u of users) {
+        const uv = (userVoices && userVoices[u]) || {};
+        const chip = document.createElement('div');
+        chip.className = 'user-chip';
+        chip.style.flexWrap = 'wrap';
+        chip.innerHTML =
+          '<span class="mono">' + escapeHtml(u) + '</span>' +
+          '<input data-voice-for="' + escapeHtml(u) + '" type="text" placeholder="voice (optional)" value="' + escapeHtml(uv.voice || '') + '" style="width:150px;padding:4px 8px;font-size:12px;" />' +
+          '<input data-rate-for="' + escapeHtml(u) + '" type="number" min="80" max="450" placeholder="rate" value="' + escapeHtml(uv.rate ?? '') + '" style="width:78px;padding:4px 8px;font-size:12px;" />' +
+          '<input data-pitch-for="' + escapeHtml(u) + '" type="number" min="0" max="99" placeholder="pitch" value="' + escapeHtml(uv.pitch ?? '') + '" style="width:78px;padding:4px 8px;font-size:12px;" />' +
+          '<button class="small" data-save-user="' + escapeHtml(u) + '">Save</button>' +
+          '<button title="Remove" aria-label="Remove ' + escapeHtml(u) + '" data-user="' + escapeHtml(u) + '">&times;</button>';
+        chip.querySelector('[data-user]').addEventListener('click', async (e) => {
+          const name = e.currentTarget.getAttribute('data-user');
+          try {
+            await api('/api/allowlist/remove', { method: 'POST', body: JSON.stringify({ username: name }) });
+            await loadStatus();
+          } catch (err) {
+            $('allowlist-msg').textContent = 'Error: ' + err.message;
+          }
+        });
+        chip.querySelector('[data-save-user]').addEventListener('click', async (e) => {
+          const name = e.currentTarget.getAttribute('data-save-user');
+          const voice = chip.querySelector('[data-voice-for]').value.trim();
+          const rateRaw = chip.querySelector('[data-rate-for]').value;
+          const pitchRaw = chip.querySelector('[data-pitch-for]').value;
+          const entry = { voice };
+          if (rateRaw !== '') entry.rate = parseInt(rateRaw, 10);
+          if (pitchRaw !== '') entry.pitch = parseInt(pitchRaw, 10);
+          try {
+            const current = (await api('/api/status')).config.user_voices || {};
+            current[name] = entry;
+            await api('/api/config', { method: 'PATCH', body: JSON.stringify({ user_voices: current }) });
+            $('allowlist-msg').textContent = 'Saved voice settings for ' + name + '.';
+            await loadStatus();
+          } catch (err) {
+            $('allowlist-msg').textContent = 'Error: ' + err.message;
+          }
+        });
+        wrap.appendChild(chip);
+      }
+    }
+
+    function renderEvents(events) {
+      const tbody = $('events-body');
+      tbody.innerHTML = '';
+      if (!events || events.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">No events yet. Messages will appear here when chat activity is seen.</td></tr>';
+        return;
+      }
+      for (const ev of events) {
+        const tr = document.createElement('tr');
+        const kind = ev.kind || '';
+        const kindClass = kind === 'forwarded' ? 'kind-forwarded'
+                        : kind === 'filtered' ? 'kind-filtered'
+                        : kind === 'error' ? 'kind-error'
+                        : 'kind-status';
+        tr.innerHTML =
+          '<td class="mono muted">' + escapeHtml(fmtTime(ev.ts)) + '</td>' +
+          '<td class="' + kindClass + '">' + escapeHtml(kind) + '</td>' +
+          '<td class="mono">' + escapeHtml(ev.user || '—') + '</td>' +
+          '<td class="muted">' + escapeHtml(ev.reason || ev.message || '—') + '</td>' +
+          '<td>' + escapeHtml(ev.text || ev.message || '') + '</td>';
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadStatus() {
+      try {
+        const s = await api('/api/status');
+
+        // Twitch
+        const tw = s.twitch || {};
+        const twOk = !!tw.connected;
+        const twWarn = !twOk && !!tw.configured;
+        setPill($('twitch-pill'), $('twitch-pill-text'), twOk, twWarn, 'Connected', 'Configured (not connected)', 'Not configured');
+        $('twitch-channel').textContent = tw.channel || (s.env && s.env.twitch_channel) || '—';
+        $('twitch-bot').textContent = tw.bot_user || '—';
+        $('twitch-seen').textContent = String(tw.messages_seen ?? 0);
+        $('twitch-forwarded').textContent = String(tw.messages_forwarded ?? 0);
+        $('twitch-filtered').textContent = String(tw.messages_filtered ?? 0);
+        $('twitch-error').textContent = tw.last_error || '—';
+
+        // TTS / Speaker.bot
+        const sb = s.speakerbot || {};
+        const tts = s.tts || {};
+        const backend = (s.config && s.config.tts_backend) || tts.backend || 'speakerbot';
+        const ttsOk = backend === 'local' ? !!tts.local_available : !!sb.connected;
+        setPill($('sb-pill'), $('sb-pill-text'), ttsOk, false, backend === 'local' ? 'Local ready' : 'Connected', '', backend === 'local' ? 'Local unavailable' : 'Disconnected');
+        $('tts-backend').textContent = backend === 'local' ? ('Local (espeak-ng)' + (tts.local_engine ? ' / ' + tts.local_engine : '')) : 'Speaker.bot (WebSocket)';
+        $('sb-url').textContent = sb.url || '—';
+        $('sb-voice').textContent = (backend === 'local' ? (s.config && s.config.local_tts_voice) : sb.voice) || '(default)';
+        $('sb-sent').textContent = String((tts.messages_spoken ?? sb.messages_sent) ?? 0);
+        $('sb-error').textContent = tts.last_error || sb.last_error || '—';
+
+        // Config
+        const cfg = s.config || {};
+        $('cfg-enabled').checked = !!cfg.enabled;
+        $('cfg-ignore-commands').checked = !!cfg.ignore_commands;
+        $('cfg-allow-mods').checked = !!cfg.allow_mods;
+        $('cfg-allow-vips').checked = !!cfg.allow_vips;
+        $('cfg-maxlen').value = cfg.max_message_length ?? 300;
+        $('cfg-cooldown').value = cfg.per_user_cooldown_seconds ?? 5;
+        if (document.activeElement !== $('cfg-tts-backend')) $('cfg-tts-backend').value = cfg.tts_backend || 'speakerbot';
+        if (document.activeElement !== $('cfg-local-voice')) $('cfg-local-voice').value = cfg.local_tts_voice || 'en-us';
+        if (document.activeElement !== $('cfg-local-rate')) $('cfg-local-rate').value = cfg.local_tts_rate ?? 170;
+        if (document.activeElement !== $('cfg-local-pitch')) $('cfg-local-pitch').value = cfg.local_tts_pitch ?? 50;
+
+        // Only set these if the user isn't actively editing them.
+        if (document.activeElement !== $('cfg-sb-url')) {
+          $('cfg-sb-url').value = cfg.speakerbot_ws_url || '';
+        }
+        if (document.activeElement !== $('cfg-sb-voice')) {
+          $('cfg-sb-voice').value = cfg.speakerbot_voice || '';
+        }
+        if (document.activeElement !== $('cfg-tw-client-id')) $('cfg-tw-client-id').value = cfg.twitch_client_id || '';
+        if (document.activeElement !== $('cfg-tw-channel')) $('cfg-tw-channel').value = cfg.twitch_channel || '';
+        if (document.activeElement !== $('cfg-tw-redirect')) $('cfg-tw-redirect').value = cfg.twitch_redirect_uri || '';
+        $('cfg-tw-client-secret').placeholder = cfg.twitch_client_secret_set ? '(saved - leave blank to keep)' : '(enter client secret)';
+
+        renderUsers(cfg.allowed_users || [], cfg.user_voices || {});
+      } catch (err) {
+        console.error('Status load failed', err);
+        setPill($('twitch-pill'), $('twitch-pill-text'), false, false, '', '', 'Error');
+        setPill($('sb-pill'), $('sb-pill-text'), false, false, '', '', 'Error');
+        $('twitch-error').textContent = 'Failed to load status: ' + err.message;
+      }
+    }
+
+    async function loadEvents() {
+      try {
+        const data = await api('/api/events');
+        renderEvents(data.events || []);
+      } catch (err) {
+        console.error('Events load failed', err);
+      }
+    }
+
+    // Actions
+    $('btn-refresh-events').addEventListener('click', loadEvents);
+    $('btn-twitch-refresh').addEventListener('click', async () => { await loadStatus(); await loadEvents(); });
+
+    $('btn-twitch-connect').addEventListener('click', async () => {
+      const msg = $('twitch-auth-msg');
+      msg.className = 'banner info show';
+      msg.textContent = 'Requesting Twitch auth URL...';
+      try {
+        const data = await api('/api/twitch/auth/url');
+        msg.textContent = 'Opening Twitch authorization... If a popup was blocked, allow popups or copy this URL: ' + data.url;
+        window.open(data.url, '_blank', 'noopener,noreferrer');
+      } catch (err) {
+        msg.className = 'banner error show';
+        msg.textContent = 'Could not start Twitch auth: ' + err.message;
+      }
+    });
+
+    $('btn-sb-reconnect').addEventListener('click', async () => {
+      const out = $('sb-check-msg');
+      try {
+        $('btn-sb-reconnect').disabled = true;
+        out.textContent = 'Checking reachability and reconnecting...';
+        const r = await api('/api/speakerbot/reconnect', { method: 'POST' });
+        const reach = r.reachable || {};
+        if (reach.ok) {
+          out.textContent = 'TCP reachable at ' + (reach.host || '') + ':' + (reach.port || '') + '. Reconnect attempted.';
+        } else {
+          out.textContent = 'Not reachable: ' + (reach.error || 'unknown error') + (reach.host ? ' (' + reach.host + ':' + reach.port + ')' : '');
+        }
+        await loadStatus();
+      } catch (err) {
+        out.textContent = 'Reconnect/check failed: ' + err.message;
+      } finally {
+        $('btn-sb-reconnect').disabled = false;
+      }
+    });
+
+    $('btn-sb-check').addEventListener('click', async () => {
+      const out = $('sb-check-result');
+      out.textContent = 'Checking...';
+      try {
+        const r = await api('/api/speakerbot/check');
+        const reach = r.reachable || {};
+        out.textContent = reach.ok
+          ? ('Reachable: ' + (reach.host || '') + ':' + (reach.port || '') + ' (TCP connection succeeded)')
+          : ('Not reachable: ' + (reach.error || 'unknown error') + (reach.host ? ' (' + reach.host + ':' + reach.port + ')' : ''));
+      } catch (err) {
+        out.textContent = 'Check failed: ' + err.message;
+      }
+    });
+
+    $('btn-test-speak').addEventListener('click', async () => {
+      const text = $('test-text').value.trim() || 'Hello from hannyTalk';
+      const out = $('test-result');
+      out.textContent = 'Sending...';
+      try {
+        const backend = $('cfg-tts-backend').value || 'speakerbot';
+        const payload = { text, backend };
+        if (backend === 'local') {
+          payload.voice = $('cfg-local-voice').value.trim() || undefined;
+          payload.rate = parseInt($('cfg-local-rate').value || '170', 10);
+          payload.pitch = parseInt($('cfg-local-pitch').value || '50', 10);
+        }
+        await api('/api/tts/test', { method: 'POST', body: JSON.stringify(payload) });
+        out.textContent = 'Sent (' + backend + ').';
+        await loadStatus();
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    $('btn-tts-test-local').addEventListener('click', async () => {
+      const out = $('sb-check-msg');
+      out.textContent = 'Testing local TTS...';
+      try {
+        await api('/api/tts/test', { method: 'POST', body: JSON.stringify({ text: 'Hello from hannyTalk local TTS.', backend: 'local', voice: $('cfg-local-voice').value.trim() || 'en-us', rate: parseInt($('cfg-local-rate').value || '170', 10), pitch: parseInt($('cfg-local-pitch').value || '50', 10) }) });
+        out.textContent = 'Local TTS test sent. If you hear audio, WSLg/Linux audio is working.';
+        await loadStatus();
+      } catch (err) {
+        out.textContent = 'Local TTS failed: ' + err.message;
+      }
+    });
+
+    $('btn-add-user').addEventListener('click', async () => {
+      const input = $('add-user-input');
+      const username = input.value.trim();
+      if (!username) return;
+      try {
+        await api('/api/allowlist/add', { method: 'POST', body: JSON.stringify({ username }) });
+        input.value = '';
+        $('allowlist-msg').textContent = '';
+        await loadStatus();
+      } catch (err) {
+        $('allowlist-msg').textContent = 'Error: ' + err.message;
+      }
+    });
+
+    $('add-user-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('btn-add-user').click(); }
+    });
+
+    async function saveBehavior() {
+      const payload = {
+        enabled: $('cfg-enabled').checked,
+        ignore_commands: $('cfg-ignore-commands').checked,
+        allow_mods: $('cfg-allow-mods').checked,
+        allow_vips: $('cfg-allow-vips').checked,
+        max_message_length: parseInt($('cfg-maxlen').value || '300', 10),
+        per_user_cooldown_seconds: parseInt($('cfg-cooldown').value || '5', 10),
+      };
+      await api('/api/config', { method: 'PATCH', body: JSON.stringify(payload) });
+    }
+
+    $('btn-save-behavior').addEventListener('click', async () => {
+      const el = $('behavior-saved');
+      el.textContent = 'Saving...';
+      try {
+        await saveBehavior();
+        el.textContent = 'Saved.';
+        await loadStatus();
+        setTimeout(() => { if (el.textContent === 'Saved.') el.textContent = ''; }, 2000);
+      } catch (err) {
+        el.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // Save toggles immediately for snappy UX.
+    for (const id of ['cfg-enabled', 'cfg-ignore-commands', 'cfg-allow-mods', 'cfg-allow-vips']) {
+      $(id).addEventListener('change', async () => {
+        try { await saveBehavior(); await loadStatus(); } catch (e) { console.error(e); }
+      });
+    }
+
+    $('btn-save-sb').addEventListener('click', async () => {
+      const el = $('sb-saved');
+      el.textContent = 'Saving...';
+      try {
+        await api('/api/config', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            tts_backend: $('cfg-tts-backend').value,
+            speakerbot_ws_url: $('cfg-sb-url').value.trim(),
+            speakerbot_voice: $('cfg-sb-voice').value.trim(),
+            local_tts_voice: $('cfg-local-voice').value.trim() || 'en-us',
+            local_tts_rate: parseInt($('cfg-local-rate').value || '170', 10),
+            local_tts_pitch: parseInt($('cfg-local-pitch').value || '50', 10),
+          }),
+        });
+        // If using speakerbot, also force a reconnect/check so the button gives immediate feedback.
+        if ($('cfg-tts-backend').value === 'speakerbot') {
+          await api('/api/speakerbot/reconnect', { method: 'POST' });
+        }
+        el.textContent = 'Saved.';
+        await loadStatus();
+        setTimeout(() => { if (el.textContent === 'Saved.') el.textContent = ''; }, 2000);
+      } catch (err) {
+        el.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    $('btn-save-twitch').addEventListener('click', async () => {
+      const el = $('tw-saved');
+      el.textContent = 'Saving...';
+      try {
+        const payload = {
+          twitch_client_id: $('cfg-tw-client-id').value.trim(),
+          twitch_channel: $('cfg-tw-channel').value.trim(),
+          twitch_redirect_uri: $('cfg-tw-redirect').value.trim(),
+        };
+        const secret = $('cfg-tw-client-secret').value.trim();
+        if (secret) payload.twitch_client_secret = secret;
+        await api('/api/config', { method: 'PATCH', body: JSON.stringify(payload) });
+        $('cfg-tw-client-secret').value = '';
+        el.textContent = 'Saved. Connect Twitch if needed.';
+        await loadStatus();
+        setTimeout(() => { if (el.textContent.startsWith('Saved')) el.textContent = ''; }, 2500);
+      } catch (err) {
+        el.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // Initial load + polling
+    loadStatus();
+    loadEvents();
+    setInterval(loadStatus, 3000);
+    setInterval(loadEvents, 4000);
+  </script>
+</body>
+</html>

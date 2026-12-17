@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Env / local config
+.env
+.env.*
+!.env.example
+
+# Runtime data (tokens, persisted config)
+data/*
+!data/.gitkeep
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/

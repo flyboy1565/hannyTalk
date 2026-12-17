@@ -1,0 +1,8 @@
+services:
+  hannytalk:
+    environment:
+      # WSLg PulseAudio server (Linux/WSL2 audio)
+      PULSE_SERVER: ${PULSE_SERVER:-unix:/mnt/wslg/PulseServer}
+    volumes:
+      - /mnt/wslg:/mnt/wslg
+      - /mnt/wslg/PulseServer:/mnt/wslg/PulseServer
